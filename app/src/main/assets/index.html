@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Talking Head – Google TTS demo</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: #202020;
+      color: #fff;
+      font-family: Arial, sans-serif;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    #avatar {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    #controls {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      height: 50px;
+      z-index: 100;
+    }
+    #text {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 110px;
+      height: 100%;
+      font-size: 20px;
+      box-sizing: border-box;
+      display: none;
+    }
+    #speak {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 100px;
+      height: 100%;
+      font-size: 20px;
+      display: none;
+    }
+    #expr-controls {
+      position: absolute;
+      bottom: 70px;
+      left: 10px;
+      right: 10px;
+      height: 120px;
+      z-index: 100;
+      background: rgba(0,0,0,0.5);
+      padding: 5px;
+      border-radius: 5px;
+      overflow-y: auto;
+    }
+    #camera-controls {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      height: 50px;
+      z-index: 100;
+      background: rgba(0,0,0,0.5);
+      padding: 5px;
+      border-radius: 5px;
+    }
+    #loading {
+      position: absolute;
+      bottom: 200px;
+      left: 10px;
+      right: 10px;
+      height: 50px;
+      font-size: 20px;
+      text-align: center;
+      z-index: 100;
+    }
+    button {
+      margin: 2px;
+      padding: 10px 15px;
+      font-size: 14px;
+      touch-action: manipulation;
+    }
+    input[type="number"] {
+      width: 60px;
+      font-size: 14px;
+      padding: 5px;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js/+esm",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "talkinghead": "./modules/talkinghead.mjs"
+      }
+    }
+  </script>
+  <script type="module">
+    const GOOGLE_TTS_KEY = "YOUR-GOOGLE-TTS-API-KEY";
+    const DEFAULT_LANG = "en-GB";
+    const DEFAULT_VOICE = "en-GB-Standard-A";
+    import { TalkingHead } from "talkinghead";
+    let head;
+    document.addEventListener("DOMContentLoaded", async () => {
+      const avatarNode  = document.getElementById("avatar");
+      const loadingNode = document.getElementById("loading");
+      head = new TalkingHead(avatarNode, {
+        cameraView   : "upper",
+        lipsyncModules: ["en"],
+        ttsEndpoint  : `https://eu-texttospeech.googleapis.com/v1beta1/text:synthesize?key=${GOOGLE_TTS_KEY}`,
+        ttsApikey    : GOOGLE_TTS_KEY,
+        avatarMood   : "neutral"
+      });
+      try {
+        loadingNode.textContent = "Loading avatar...";
+        await head.showAvatar({
+          url         : "./64bfa15f0e72c63d7c3934a6.glb",
+          body        : "F",
+          avatarMood  : "neutral",
+          ttsLang     : DEFAULT_LANG,
+          ttsVoice    : DEFAULT_VOICE,
+          lipsyncLang : "en"
+        });
+        loadingNode.style.display = "none";
+      } catch (err) {
+        console.error(err);
+        loadingNode.textContent = err;
+      }
+      document.getElementById("speak").addEventListener("click", async () => {
+        const txt = document.getElementById("text").value.trim();
+        if (!txt) return;
+        try {
+          await head.speakText(txt);
+        } catch(err) {
+          console.error(err);
+        }
+      });
+      document.querySelectorAll(".expr-btn").forEach(btn => {
+        btn.addEventListener("click", async (e) => {
+          const mood = e.target.dataset.mood;
+          try {
+            head.setMood(mood);
+          } catch(err) {
+            console.error("Expression change error:", err);
+          }
+        });
+      });
+      document.querySelectorAll(".cam-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const view = e.target.dataset.view;
+          head.setView(view);
+        });
+      });
+      document.querySelectorAll(".expr-toggle").forEach(button => {
+        button.addEventListener("click", (e) => {
+          const shape = e.target.dataset.shape;
+          const currentValue = head.getFixedValue(shape);
+          head.setFixedValue(shape, currentValue > 0 ? 0 : 1);
+        });
+      });
+      document.querySelectorAll(".expr-input").forEach(input => {
+        input.addEventListener("input", (e) => {
+          const shape = e.target.dataset.shape;
+          const value = parseFloat(e.target.value) / 10;
+          head.setFixedValue(shape, value);
+        });
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible")
+          head.start();
+        else
+          head.stop();
+      });
+    });
+  </script>
+</head>
+<body>
+<div id="avatar"></div>
+<div id="controls">
+  <input id="text" type="text" placeholder="Enter text to speak...">
+  <button id="speak" type="button">Speak</button>
+</div>
+<div id="expr-controls">
+  <span>Expressions: </span>
+  <button class="expr-btn" data-mood="neutral">Neutral</button>
+  <button class="expr-btn" data-mood="happy">Happy</button>
+  <button class="expr-btn" data-mood="angry">Angry</button>
+  <button class="expr-btn" data-mood="sad">Sad</button>
+  <button class="expr-btn" data-mood="fear">Fear</button>
+  <button class="expr-btn" data-mood="disgust">Disgust</button>
+  <button class="expr-btn" data-mood="love">Love</button>
+  <button class="expr-btn" data-mood="sleep">Sleep</button>
+  <br>
+  <label for="mouthOpen">Mouth Open:</label>
+  <input type="range" id="mouthOpen" class="expr-input" data-shape="mouthOpen" min="1" max="10" step="1" value="1">
+
+  <label for="smile">Smile:</label>
+  <input type="range" id="smile" class="expr-input" data-shape="mouthSmile" min="1" max="10" step="1" value="1">
+  <br>
+
+  <label for="jawOpen">Jaw Open:</label>
+  <input type="range" id="jawOpen" class="expr-input" data-shape="jawOpen" min="1" max="10" step="1" value="1">
+
+  <button class="expr-toggle" data-shape="eyeBlinkLeft">Blink Left</button>
+  <button class="expr-toggle" data-shape="eyeBlinkRight">Blink Right</button>
+  <br>
+
+  <label for="browInnerUp">Brow Inner Up:</label>
+  <input type="range" id="browInnerUp" class="expr-input" data-shape="browInnerUp" min="1" max="10" step="1" value="1">
+</div>
+<div id="camera-controls">
+  <span>Camera View: </span>
+  <button class="cam-btn" data-view="full">Full</button>
+  <button class="cam-btn" data-view="mid">Mid</button>
+  <button class="cam-btn" data-view="upper">Upper</button>
+  <button class="cam-btn" data-view="head">Head</button>
+</div>
+<div id="loading"></div>
+</body>
+</html>
